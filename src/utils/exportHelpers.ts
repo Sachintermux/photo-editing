@@ -1,9 +1,63 @@
+<<<<<<< HEAD
+=======
+import jsPDF from 'jspdf';
+>>>>>>> cf91cda440808ab3408c2d25e08e7fef6b8cb54c
 import { DPI, ExportFormat, PhotoPreset, BorderSettings, LightingAdjustments } from '../types';
 import { mmToPixels } from './unitConverter';
 import { applyLightingAdjustments } from './imageFilters';
 import { PhotoCellPosition } from './gridCalculator';
 
 /**
+<<<<<<< HEAD
+=======
+ * Calculates the exact bounding box width and height for any rotation angle.
+ */
+export const getTransformedDimensions = (width: number, height: number, rotation: number) => {
+  const rad = (rotation * Math.PI) / 180;
+  const boxW = Math.abs(width * Math.cos(rad)) + Math.abs(height * Math.sin(rad));
+  const boxH = Math.abs(width * Math.sin(rad)) + Math.abs(height * Math.cos(rad));
+  return { width: Math.round(boxW), height: Math.round(boxH) };
+};
+
+/**
+ * Renders the source image with rotation and flips baked in.
+ */
+export const createTransformedSourceCanvas = (
+  image: HTMLImageElement,
+  rotation: number,
+  flipH: boolean,
+  flipV: boolean
+): HTMLCanvasElement => {
+  const { width: boxW, height: boxH } = getTransformedDimensions(
+    image.naturalWidth,
+    image.naturalHeight,
+    rotation
+  );
+
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, boxW);
+  canvas.height = Math.max(1, boxH);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+
+  ctx.save();
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.rotate((rotation * Math.PI) / 180);
+  ctx.scale(flipH ? -1 : 1, flipV ? -1 : 1);
+  ctx.drawImage(
+    image,
+    -image.naturalWidth / 2,
+    -image.naturalHeight / 2,
+    image.naturalWidth,
+    image.naturalHeight
+  );
+  ctx.restore();
+
+  return canvas;
+};
+
+/**
+>>>>>>> cf91cda440808ab3408c2d25e08e7fef6b8cb54c
  * Render single edited photo to high-resolution Canvas at precise target DPI.
  */
 export const renderSinglePhotoCanvas = async (
@@ -16,25 +70,40 @@ export const renderSinglePhotoCanvas = async (
   dpi: DPI,
   adjustments: LightingAdjustments,
   border: BorderSettings,
+<<<<<<< HEAD
   backgroundColor: string // 'transparent' or hex
+=======
+  backgroundColor: string
+>>>>>>> cf91cda440808ab3408c2d25e08e7fef6b8cb54c
 ): Promise<HTMLCanvasElement> => {
   const canvas = document.createElement('canvas');
   const targetWidthPx = mmToPixels(preset.widthMm, dpi);
   const targetHeightPx = mmToPixels(preset.heightMm, dpi);
 
+<<<<<<< HEAD
   assertCanvasSize(targetWidthPx, targetHeightPx);
+=======
+>>>>>>> cf91cda440808ab3408c2d25e08e7fef6b8cb54c
   canvas.width = targetWidthPx;
   canvas.height = targetHeightPx;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D context unavailable');
 
+<<<<<<< HEAD
   // Fill background
+=======
+  // 1. Fill background
+>>>>>>> cf91cda440808ab3408c2d25e08e7fef6b8cb54c
   if (backgroundColor !== 'transparent') {
     ctx.fillStyle = backgroundColor;
     ctx.fillRect(0, 0, targetWidthPx, targetHeightPx);
   }
 
+<<<<<<< HEAD
   // Calculate borders and paddings in pixels
+=======
+  // 2. Calculate borders and paddings in pixels
+>>>>>>> cf91cda440808ab3408c2d25e08e7fef6b8cb54c
   const borderWidthPx = border.enabled ? mmToPixels(border.widthMm, dpi) : 0;
   const paddingPx = border.enabled ? mmToPixels(border.paddingMm, dpi) : 0;
   const radiusPx = border.enabled ? mmToPixels(border.radiusMm, dpi) : 0;
@@ -44,22 +113,34 @@ export const renderSinglePhotoCanvas = async (
   const photoAreaW = Math.max(1, targetWidthPx - 2 * (borderWidthPx + paddingPx));
   const photoAreaH = Math.max(1, targetHeightPx - 2 * (borderWidthPx + paddingPx));
 
+<<<<<<< HEAD
   // Save context for clipping and transformation
   ctx.save();
 
   // Rounded corner clipping for photo area
+=======
+  ctx.save();
+>>>>>>> cf91cda440808ab3408c2d25e08e7fef6b8cb54c
   if (radiusPx > 0) {
     drawRoundedRectPath(ctx, photoAreaX, photoAreaY, photoAreaW, photoAreaH, radiusPx);
     ctx.clip();
   }
 
+<<<<<<< HEAD
   // Temporary canvas to process crop, flip, rotate and lighting
+=======
+  // 3. Bake rotation and flips into an intermediate source canvas
+  const transformedSource = createTransformedSourceCanvas(image, rotation, flipH, flipV);
+
+  // 4. Crop from the transformed source into the target photo area
+>>>>>>> cf91cda440808ab3408c2d25e08e7fef6b8cb54c
   const tempCanvas = document.createElement('canvas');
   tempCanvas.width = photoAreaW;
   tempCanvas.height = photoAreaH;
   const tCtx = tempCanvas.getContext('2d');
 
   if (tCtx) {
+<<<<<<< HEAD
     tCtx.save();
     const imageCenterX = image.naturalWidth / 2;
     const imageCenterY = image.naturalHeight / 2;
@@ -74,12 +155,29 @@ export const renderSinglePhotoCanvas = async (
     applyLightingAdjustments(tCtx, photoAreaW, photoAreaH, adjustments);
 
     // Draw baked photo onto main canvas
+=======
+    const sx = Math.max(0, Math.min(crop.x, transformedSource.width - 1));
+    const sy = Math.max(0, Math.min(crop.y, transformedSource.height - 1));
+    const sw = Math.min(crop.width, transformedSource.width - sx);
+    const sh = Math.min(crop.height, transformedSource.height - sy);
+
+    tCtx.drawImage(transformedSource, sx, sy, sw, sh, 0, 0, photoAreaW, photoAreaH);
+
+    // 5. Bake lighting filters
+    applyLightingAdjustments(tCtx, photoAreaW, photoAreaH, adjustments);
+
+    // 6. Composite onto main canvas
+>>>>>>> cf91cda440808ab3408c2d25e08e7fef6b8cb54c
     ctx.drawImage(tempCanvas, photoAreaX, photoAreaY);
   }
 
   ctx.restore();
 
+<<<<<<< HEAD
   // Draw border stroke if enabled
+=======
+  // 7. Draw border stroke if enabled
+>>>>>>> cf91cda440808ab3408c2d25e08e7fef6b8cb54c
   if (border.enabled && borderWidthPx > 0) {
     ctx.save();
     ctx.strokeStyle = border.color;
@@ -144,17 +242,27 @@ export const renderLayoutSheetCanvas = async (
   const sheetWidthPx = mmToPixels(pageWidthMm, dpi);
   const sheetHeightPx = mmToPixels(pageHeightMm, dpi);
 
+<<<<<<< HEAD
   assertCanvasSize(sheetWidthPx, sheetHeightPx);
+=======
+>>>>>>> cf91cda440808ab3408c2d25e08e7fef6b8cb54c
   canvas.width = sheetWidthPx;
   canvas.height = sheetHeightPx;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D context unavailable');
 
+<<<<<<< HEAD
   // Print paper background is always white
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, sheetWidthPx, sheetHeightPx);
 
   // Render each photo cell at exact coordinates
+=======
+  // Sheet paper is white
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, sheetWidthPx, sheetHeightPx);
+
+>>>>>>> cf91cda440808ab3408c2d25e08e7fef6b8cb54c
   for (const cell of cells) {
     const xPx = mmToPixels(cell.xMm, dpi);
     const yPx = mmToPixels(cell.yMm, dpi);
@@ -163,7 +271,10 @@ export const renderLayoutSheetCanvas = async (
 
     ctx.drawImage(singlePhotoCanvas, xPx, yPx, wPx, hPx);
 
+<<<<<<< HEAD
     // Cutting guides (trim marks) around each photo
+=======
+>>>>>>> cf91cda440808ab3408c2d25e08e7fef6b8cb54c
     if (showCuttingGuides) {
       drawCropMarks(ctx, xPx, yPx, wPx, hPx, mmToPixels(2.5, dpi));
     }
@@ -181,7 +292,11 @@ const drawCropMarks = (
   markLength: number
 ) => {
   ctx.save();
+<<<<<<< HEAD
   ctx.strokeStyle = '#9ca3af'; // light gray guides
+=======
+  ctx.strokeStyle = '#9ca3af';
+>>>>>>> cf91cda440808ab3408c2d25e08e7fef6b8cb54c
   ctx.lineWidth = 1;
   ctx.setLineDash([]);
 
@@ -220,6 +335,7 @@ const drawCropMarks = (
   ctx.restore();
 };
 
+<<<<<<< HEAD
 
 function assertCanvasSize(width: number, height: number) {
   if (width < 1 || height < 1 || width > 16384 || height > 16384 || width * height > 40_000_000) {
@@ -342,3 +458,48 @@ export async function printCanvas(canvas: HTMLCanvasElement, widthMm: number, he
     throw error;
   }
 }
+=======
+export const downloadCanvasFile = (
+  canvas: HTMLCanvasElement,
+  format: ExportFormat,
+  filename: string,
+  quality = 0.95
+) => {
+  if (format === 'pdf') return;
+
+  const mimeType = format === 'jpeg' ? 'image/jpeg' : 'image/png';
+  canvas.toBlob(
+    (blob) => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${filename}.${format === 'jpeg' ? 'jpg' : 'png'}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+    mimeType,
+    quality
+  );
+};
+
+export const exportToPdf = (
+  canvas: HTMLCanvasElement,
+  widthMm: number,
+  heightMm: number,
+  filename: string,
+  orientation: 'portrait' | 'landscape' = 'portrait'
+) => {
+  const doc = new jsPDF({
+    orientation: orientation === 'portrait' ? 'p' : 'l',
+    unit: 'mm',
+    format: [widthMm, heightMm]
+  });
+
+  const imgData = canvas.toDataURL('image/jpeg', 0.98);
+  doc.addImage(imgData, 'JPEG', 0, 0, widthMm, heightMm, undefined, 'FAST');
+  doc.save(`${filename}.pdf`);
+};
+>>>>>>> cf91cda440808ab3408c2d25e08e7fef6b8cb54c

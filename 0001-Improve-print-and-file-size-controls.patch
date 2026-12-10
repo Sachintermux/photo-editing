@@ -1,0 +1,241 @@
+From ab444c8e4bb3869114903fa424b6cb82208f0473 Mon Sep 17 00:00:00 2001
+From: Sachintermux <sachinkumar2712003@gmail.com>
+Date: Thu, 10 Dec 2026 22:52:13 +0530
+Subject: [PATCH] Improve print and file size controls
+
+---
+ src/App.tsx                           |  2 +-
+ src/components/export/ExportPanel.tsx | 27 ++++++++---
+ src/index.css                         |  8 +++
+ src/utils/exportHelpers.ts            | 70 +++++++++++++++++----------
+ 4 files changed, 75 insertions(+), 32 deletions(-)
+
+diff --git a/src/App.tsx b/src/App.tsx
+index 6596ef6..ba377ee 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -67,7 +67,7 @@ export function App() {
+                 <div className="panel-body"><Suspense fallback={loading}><ToolPanel /></Suspense></div>
+                 <div className="panel-actions">
+                   <button className="button secondary" onClick={() => openStep('layout')}>Print sheet <ArrowRight size={16} /></button>
+-                  <button className="button primary" onClick={() => openStep('export-single')}><Download size={16} /> Export</button>
++                  <button className="button primary" onClick={() => openStep('export-single')}><Download size={16} /> Print &amp; save</button>
+                 </div>
+               </aside>
+             </div>
+diff --git a/src/components/export/ExportPanel.tsx b/src/components/export/ExportPanel.tsx
+index 2e8c258..47df20d 100644
+--- a/src/components/export/ExportPanel.tsx
++++ b/src/components/export/ExportPanel.tsx
+@@ -18,6 +18,7 @@ export default function ExportPanel({ sheet = false }: { sheet?: boolean }) {
+   const [fileName, setFileName] = useState(sheet ? 'photo-print-sheet' : 'edited-photo');
+   const [fileLimit, setFileLimit] = useState('');
+   const [fileUnit, setFileUnit] = useState('KB');
++  const [allowResize, setAllowResize] = useState(false);
+   const [busy, setBusy] = useState<'print' | 'download' | null>(null);
+   const [error, setError] = useState('');
+   const [status, setStatus] = useState('');
+@@ -62,10 +63,12 @@ export default function ExportPanel({ sheet = false }: { sheet?: boolean }) {
+         return;
+       }
+ 
+-      const blob = await encodeExport(canvas, format, widthMm, heightMm, quality, limit);
++      const { blob, width, height } = await encodeExport(canvas, format, widthMm, heightMm, quality, limit, allowResize);
+       downloadFile(blob, (fileName.trim() || (sheet ? 'photo-print-sheet' : 'edited-photo')) + '.' + extensions[format].toLowerCase());
+       const bytes = blob.size;
+-      setStatus(`${formats[format]} ready · ${bytes < 1_000_000 ? (bytes / 1_000).toFixed(1) + ' KB' : (bytes / 1_000_000).toFixed(2) + ' MB'}`);
++      const fileSize = bytes < 1_000_000 ? `${bytes / 1_000} KB` : `${+(bytes / 1_000_000).toFixed(3)} MB`;
++      const dimensions = format === 'pdf' ? '' : ` · ${width} × ${height} px`;
++      setStatus(`${formats[format]} ready · ${fileSize}${dimensions}`);
+     } catch (failure) {
+       setError(failure instanceof Error ? failure.message : 'This output could not be created. Try again.');
+     } finally {
+@@ -78,14 +81,22 @@ export default function ExportPanel({ sheet = false }: { sheet?: boolean }) {
+   return (
+     <section className="export-panel">
+       <button className="back-button" onClick={() => setStep(sheet ? 'layout' : 'edit')}><ArrowLeft size={17} /> Back to {sheet ? 'print sheet' : 'editor'}</button>
+-      <h1>{sheet ? 'Export print sheet' : 'Export photo'}</h1>
++      <h1>{sheet ? 'Print or save your sheet' : 'Print or save your photo'}</h1>
+       <div className="export-summary">
+         <div><span>{sheet ? paper.name : 'Print size'}</span><strong>{+widthMm.toFixed(2)} × {+heightMm.toFixed(2)} mm</strong></div>
+         <div><span>Output resolution</span><strong>{mmToPixels(widthMm, resolution)} × {mmToPixels(heightMm, resolution)} px</strong></div>
+         {grid && <div><span>Photos per sheet</span><strong>{grid.cells.length}</strong></div>}
+       </div>
+       {grid?.warning && <p className="form-error" role="status">{grid.warning}</p>}
++      <div className="print-option">
++        <div>
++          <h2>Print from this device</h2>
++          <p className="field-note">Choose Actual size or 100% in your print dialog for the selected dimensions.</p>
++        </div>
++        <button className="button secondary" onClick={() => void output('print')} disabled={Boolean(busy) || isEmpty}><Printer size={18} /> {busy === 'print' ? 'Preparing print…' : 'Print now'}</button>
++      </div>
+       <fieldset className="export-fields" disabled={Boolean(busy)}>
++        <legend>Download a file</legend>
+         <div className="export-inputs">
+           <label>File format
+             <select value={format} onChange={event => setFormat(event.target.value as ExportFormat)}>
+@@ -109,20 +120,24 @@ export default function ExportPanel({ sheet = false }: { sheet?: boolean }) {
+             </div>
+           </div>
+         </div>
++        {fileLimit && (
++          <label className="resize-choice">
++            <input type="checkbox" checked={allowResize} onChange={event => setAllowResize(event.target.checked)} />
++            <span>Allow smaller pixel dimensions to meet the limit</span>
++          </label>
++        )}
+         {format !== 'png' && (
+           <label>Image quality <span className="optional">{Math.round(quality * 100)}%</span>
+             <input type="range" min="0.1" max="1" step="0.01" value={quality} onChange={event => setQuality(Number(event.target.value))} />
+           </label>
+         )}
+-        {fileLimit && <p className="field-note">{format === 'png' ? 'PNG keeps its original quality. Choose a lower resolution or use JPG or WebP if the file exceeds your limit.' : 'If needed, the editor lowers image quality to fit your limit while keeping the selected dimensions.'}</p>}
++        {fileLimit && allowResize && format === 'pdf' && <p className="field-note">The PDF keeps its selected page dimensions.</p>}
+       </fieldset>
+       {error && <p className="form-error" role="alert">{error}</p>}
+       {status && <p className="field-note" role="status">{status}</p>}
+       <div className="export-actions">
+-        <button className="button secondary" onClick={() => void output('print')} disabled={Boolean(busy) || isEmpty}><Printer size={18} /> {busy === 'print' ? 'Preparing print…' : 'Print now'}</button>
+         <button className="button primary" onClick={() => void output('download')} disabled={Boolean(busy) || isEmpty}><Download size={18} /> {busy === 'download' ? 'Creating file…' : `Download ${formats[format]}`}</button>
+       </div>
+-      <p className="field-note">For the selected print dimensions, choose Actual size or 100% in your print dialog.</p>
+     </section>
+   );
+ }
+diff --git a/src/index.css b/src/index.css
+index 9f48b55..5555b64 100644
+--- a/src/index.css
++++ b/src/index.css
+@@ -105,11 +105,18 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
+ .export-summary span, .export-summary strong { display: block; }
+ .export-summary span, .field-note, .optional { color: var(--muted); font-size: 13px; font-weight: 400; }
+ .export-summary strong { margin-top: 3px; font-size: 14px; font-variant-numeric: tabular-nums; }
++.print-option { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; }
++.print-option > div { flex: 1 1 230px; }
++.print-option h2, .export-fields legend { font-size: 16px; font-weight: 700; }
++.print-option h2 { margin-bottom: 3px; }
+ .export-fields { margin: 20px 0; display: grid; gap: 15px; min-width: 0; }
++.export-fields legend { margin-bottom: 10px; }
+ .export-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+ .export-fields label, .size-fields label { display: block; font-size: 14px; font-weight: 650; }
+ .export-fields input:not([type="range"]), .export-fields select, .size-fields input, .size-fields select, .preset-picker { display: block; width: 100%; min-width: 0; min-height: 44px; margin-top: 5px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--ink); font-size: 16px; }
+ .export-fields input[type="range"] { display: block; width: 100%; min-height: 28px; accent-color: var(--accent); }
++.export-fields .resize-choice { display: flex; align-items: center; gap: 9px; min-height: 36px; }
++.export-fields .resize-choice input { width: 18px; min-height: 18px; flex: none; margin: 0; padding: 0; accent-color: var(--accent); }
+ .file-size-input { display: grid; grid-template-columns: minmax(0, 1fr) 70px; gap: 5px; }
+ .export-actions { justify-content: flex-end; }
+ .export-panel > .field-note, .form-error { margin-top: 10px; }
+@@ -145,5 +152,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
+   .app-nav button { gap: 4px; font-size: 12px; }
+   .icon-button { width: 34px; }
+   .export-inputs { grid-template-columns: minmax(0, 1fr); }
++  .print-option .button { width: 100%; }
+   .export-actions .button { flex: 1; padding-inline: 8px; }
+ }
+diff --git a/src/utils/exportHelpers.ts b/src/utils/exportHelpers.ts
+index 5a7c2db..f1705be 100644
+--- a/src/utils/exportHelpers.ts
++++ b/src/utils/exportHelpers.ts
+@@ -239,13 +239,13 @@ function canvasBlob(canvas: HTMLCanvasElement, mimeType: string, quality?: numbe
+ 
+ export async function encodeExport(
+   canvas: HTMLCanvasElement, format: ExportFormat, widthMm: number, heightMm: number,
+-  quality: number, maxBytes?: number
+-): Promise<Blob> {
++  quality: number, maxBytes?: number, allowResize = false
++) {
+   const mimeType = format === 'pdf' ? 'image/jpeg' : 'image/' + format;
+   const PDF = format === 'pdf' ? (await import('jspdf')).jsPDF : null;
+ 
+-  async function encode(atQuality: number) {
+-    const image = await canvasBlob(canvas, mimeType, atQuality);
++  async function encode(source: HTMLCanvasElement, atQuality: number) {
++    const image = await canvasBlob(source, mimeType, atQuality);
+     if (!PDF) return image;
+ 
+     const pdf = new PDF({
+@@ -258,31 +258,50 @@ export async function encodeExport(
+     return pdf.output('blob');
+   }
+ 
+-  const preferred = await encode(quality);
+-  if (maxBytes === undefined || preferred.size <= maxBytes) return preferred;
+-
+-  if (format === 'png') {
+-    throw new Error('This PNG exceeds your file size limit. Lower the DPI, choose JPG or WebP, or increase the limit.');
++  const originalSize = { width: canvas.width, height: canvas.height };
++  const preferred = await encode(canvas, quality);
++  if (maxBytes === undefined || preferred.size <= maxBytes) return { blob: preferred, ...originalSize };
++
++  const minimumQuality = format === 'png' ? preferred : await encode(canvas, 0);
++  if (minimumQuality.size <= maxBytes) {
++    let lowest = 0;
++    let highest = quality;
++    let best = minimumQuality;
++    for (let attempt = 0; attempt < 7; attempt += 1) {
++      const candidate = (lowest + highest) / 2;
++      const blob = await encode(canvas, candidate);
++      if (blob.size <= maxBytes) {
++        best = blob;
++        lowest = candidate;
++      } else {
++        highest = candidate;
++      }
++    }
++    return { blob: best, ...originalSize };
+   }
+ 
+-  let lowest = 0;
+-  let highest = quality;
+-  let best = await encode(lowest);
+-  if (best.size > maxBytes) {
+-    throw new Error('This file cannot fit your limit at this resolution. Lower the DPI or increase the limit.');
++  if (!allowResize) {
++    throw new Error('This file exceeds your limit at the selected resolution. Allow smaller pixel dimensions, lower the DPI, or increase the limit.');
+   }
+ 
+-  for (let attempt = 0; attempt < 7; attempt += 1) {
+-    const candidate = (lowest + highest) / 2;
+-    const blob = await encode(candidate);
+-    if (blob.size <= maxBytes) {
+-      best = blob;
+-      lowest = candidate;
+-    } else {
+-      highest = candidate;
+-    }
++  const resized = document.createElement('canvas');
++  const context = resized.getContext('2d');
++  if (!context) throw new Error('Could not resize this image. Try a lower DPI.');
++
++  let scale = 1;
++  let size = preferred.size;
++  for (let attempt = 0; attempt < 8; attempt += 1) {
++    scale *= Math.min(0.8, Math.sqrt(maxBytes / size) * 0.9);
++    resized.width = Math.max(1, Math.floor(canvas.width * scale));
++    resized.height = Math.max(1, Math.floor(canvas.height * scale));
++    context.imageSmoothingQuality = 'high';
++    context.drawImage(canvas, 0, 0, resized.width, resized.height);
++    const blob = await encode(resized, quality);
++    if (blob.size <= maxBytes) return { blob, width: resized.width, height: resized.height };
++    if (resized.width === 1 && resized.height === 1) break;
++    size = blob.size;
+   }
+-  return best;
++  throw new Error('This file cannot fit the requested limit. Enter a larger size or choose another format.');
+ }
+ 
+ export function downloadFile(blob: Blob, filename: string) {
+@@ -305,8 +324,9 @@ export async function printCanvas(canvas: HTMLCanvasElement, widthMm: number, he
+   image.alt = 'Print output';
+   try {
+     await image.decode();
+-  } finally {
++  } catch (error) {
+     URL.revokeObjectURL(url);
++    throw error;
+   }
+ 
+   clearPrint?.();
+-- 
+2.45.1.windows.1
+

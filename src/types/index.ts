@@ -1,6 +1,10 @@
 export type Unit = 'mm' | 'cm' | 'in';
 export type DPI = 72 | 150 | 300 | 600;
+<<<<<<< HEAD
 export type ExportFormat = 'png' | 'jpeg' | 'webp' | 'pdf';
+=======
+export type ExportFormat = 'png' | 'jpeg' | 'pdf';
+>>>>>>> cf91cda440808ab3408c2d25e08e7fef6b8cb54c
 export type AppStep = 'upload' | 'edit' | 'export-single' | 'layout' | 'export-layout';
 
 export interface PhotoPreset {
@@ -63,4 +67,8 @@ export interface LayoutSettings {
   marginLeftMm: number;
   marginRightMm: number;
   showCuttingGuides: boolean;
+<<<<<<< HEAD
 }
+=======
+}
+>>>>>>> cf91cda440808ab3408c2d25e08e7fef6b8cb54c

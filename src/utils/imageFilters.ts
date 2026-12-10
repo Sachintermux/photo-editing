@@ -23,7 +23,11 @@ export const applyLightingAdjustments = (
   height: number,
   adjustments: LightingAdjustments
 ) => {
+<<<<<<< HEAD
   const isDefault = Object.values(adjustments).every(value => value === 0);
+=======
+ const isDefault = Object.values(adjustments).every((val) => val === 0);
+>>>>>>> cf91cda440808ab3408c2d25e08e7fef6b8cb54c
   if (isDefault) return;
 
   const imgData = ctx.getImageData(0, 0, width, height);
