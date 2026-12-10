@@ -97,7 +97,8 @@ export const usePhotoStore = create<PhotoStoreState>((set, get) => ({
     // Default crop rectangle: centered rectangle with target aspect ratio
     const imgW = img.naturalWidth;
     const imgH = img.naturalHeight;
-    const targetAspect = DEFAULT_PRESET.widthMm / DEFAULT_PRESET.heightMm;
+    const { selectedPreset } = get();
+    const targetAspect = selectedPreset.widthMm / selectedPreset.heightMm;
 
     let cW = imgW;
     let cH = imgW / targetAspect;

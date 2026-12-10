@@ -1,142 +1,93 @@
-import React, { useState, useEffect } from 'react';
-import { usePhotoStore } from './store/usePhotoStore';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { ArrowRight, Crop, Download, FlipHorizontal2, Palette, SlidersHorizontal, Square } from 'lucide-react';
 import { Header } from './components/common/Header';
 import { StepperNav } from './components/common/StepperNav';
 import { DropZone } from './components/upload/DropZone';
-import { EditorWorkspace } from './components/editor/EditorWorkspace';
-import { SizePanel } from './components/editor/SizePanel';
-import { AdjustmentsPanel } from './components/editor/AdjustmentsPanel';
-import { TransformPanel } from './components/editor/TransformPanel';
-import { BackgroundPanel } from './components/editor/BackgroundPanel';
-import { BorderPanel } from './components/editor/BorderPanel';
-import { SingleExportModal } from './components/export/SingleExportModal';
-import { LayoutWorkspace } from './components/layout/LayoutWorkspace';
-import { LayoutSidebar } from './components/layout/LayoutSidebar';
-import { LayoutExportModal } from './components/layout/LayoutExportModal';
-import { Crop, Sliders, RefreshCw, Palette, Square, Download } from 'lucide-react';
+import { usePhotoStore } from './store/usePhotoStore';
 
-type EditorTab = 'size' | 'adjust' | 'transform' | 'background' | 'border';
+const EditorWorkspace = lazy(() => import('./components/editor/EditorWorkspace').then(module => ({ default: module.EditorWorkspace })));
+const SizePanel = lazy(() => import('./components/editor/SizePanel').then(module => ({ default: module.SizePanel })));
+const AdjustmentsPanel = lazy(() => import('./components/editor/AdjustmentsPanel').then(module => ({ default: module.AdjustmentsPanel })));
+const TransformPanel = lazy(() => import('./components/editor/TransformPanel').then(module => ({ default: module.TransformPanel })));
+const BackgroundPanel = lazy(() => import('./components/editor/BackgroundPanel').then(module => ({ default: module.BackgroundPanel })));
+const BorderPanel = lazy(() => import('./components/editor/BorderPanel').then(module => ({ default: module.BorderPanel })));
+const LayoutWorkspace = lazy(() => import('./components/layout/LayoutWorkspace').then(module => ({ default: module.LayoutWorkspace })));
+const LayoutSidebar = lazy(() => import('./components/layout/LayoutSidebar').then(module => ({ default: module.LayoutSidebar })));
+const ExportPanel = lazy(() => import('./components/export/ExportPanel'));
 
-export const App: React.FC = () => {
-  const [darkMode, setDarkMode] = useState<boolean>(() => {
-    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  });
+const tools = [
+  { label: 'Size & crop', shortLabel: 'Crop', icon: Crop, panel: SizePanel },
+  { label: 'Lighting', shortLabel: 'Light', icon: SlidersHorizontal, panel: AdjustmentsPanel },
+  { label: 'Transform', shortLabel: 'Rotate', icon: FlipHorizontal2, panel: TransformPanel },
+  { label: 'Background', shortLabel: 'Background', icon: Palette, panel: BackgroundPanel },
+  { label: 'Border', shortLabel: 'Border', icon: Square, panel: BorderPanel },
+];
 
-  const [activeTab, setActiveTab] = useState<EditorTab>('size');
+const loading = <p className="loading" role="status">Loading tools…</p>;
+
+export function App() {
+  const [darkMode, setDarkMode] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const [activeTool, setActiveTool] = useState(0);
   const { currentStep, originalImage, setStep } = usePhotoStore();
+  const ToolPanel = tools[activeTool].panel;
 
   useEffect(() => {
-    if (darkMode) {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
+    document.documentElement.classList.toggle('dark', darkMode);
   }, [darkMode]);
 
-  const editorTabs: { id: EditorTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-    { id: 'size', label: 'Size & Crop', icon: Crop },
-    { id: 'adjust', label: 'Lighting', icon: Sliders },
-    { id: 'transform', label: 'Transform', icon: RefreshCw },
-    { id: 'background', label: 'Background', icon: Palette },
-    { id: 'border', label: 'Borders', icon: Square }
-  ];
+  function openStep(step: typeof currentStep) {
+    setStep(step);
+    window.scrollTo(0, 0);
+  }
 
   return (
-    <div className="flex flex-col h-screen w-screen overflow-hidden bg-gray-100 dark:bg-zinc-950 font-sans">
+    <div className="app-shell">
       <Header darkMode={darkMode} setDarkMode={setDarkMode} />
-      <StepperNav />
-
-      <main className="flex-1 overflow-hidden relative flex flex-col">
-        {/* STEP 1: Upload */}
+      {originalImage && <StepperNav />}
+      <main className="app-main">
         {currentStep === 'upload' && <DropZone />}
+        <Suspense fallback={loading}>
+          {currentStep === 'edit' && originalImage && (
+            <div className="workspace">
+              <section className="workspace-preview" aria-label="Photo preview">
+                <div className="preview-heading"><span>Photo preview</span><span>{originalImage.naturalWidth} × {originalImage.naturalHeight} px</span></div>
+                <EditorWorkspace />
+              </section>
 
-        {/* STEP 2: Photo Editor */}
-        {currentStep === 'edit' && originalImage && (
-          <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
-            {/* Editor Canvas Canvas */}
-            <div className="flex-1 h-1/2 md:h-full relative overflow-hidden bg-zinc-950">
-              <EditorWorkspace />
-            </div>
-
-            {/* Sidebar / Bottom Drawer for Editing Tools */}
-            <div className="w-full md:w-80 lg:w-96 h-1/2 md:h-full bg-white dark:bg-zinc-900 border-t md:border-t-0 md:border-l border-gray-200 dark:border-zinc-800 flex flex-col overflow-hidden shadow-lg">
-              {/* Tab navigation for Editor Controls */}
-              <div className="flex border-b border-gray-200 dark:border-zinc-800 overflow-x-auto no-scrollbar">
-                {editorTabs.map((tab) => {
-                  const Icon = tab.icon;
-                  const isActive = activeTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      onClick={() => setActiveTab(tab.id)}
-                      className={`flex-1 min-w-[70px] py-3 px-1 flex flex-col items-center justify-center space-y-1 text-[11px] font-medium transition ${
-                        isActive
-                          ? 'text-brand-600 dark:text-brand-400 border-b-2 border-brand-600 dark:border-brand-400 bg-brand-50/50 dark:bg-brand-950/20'
-                          : 'text-gray-500 dark:text-zinc-400 hover:text-gray-800 dark:hover:text-zinc-200'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4" />
-                      <span>{tab.label}</span>
+              <aside className="workspace-panel" aria-label="Editing tools">
+                <div className="panel-heading"><h1>Edit photo</h1></div>
+                <div className="tool-list" role="group" aria-label="Editing tool">
+                  {tools.map(({ label, shortLabel, icon: Icon }, index) => (
+                    <button key={label} type="button" aria-label={label} title={label}
+                      aria-pressed={activeTool === index} onClick={() => setActiveTool(index)}>
+                      <Icon size={18} /><span>{shortLabel}</span>
                     </button>
-                  );
-                })}
-              </div>
-
-              {/* Active Tab Panel Content */}
-              <div className="flex-1 overflow-y-auto p-4">
-                {activeTab === 'size' && <SizePanel />}
-                {activeTab === 'adjust' && <AdjustmentsPanel />}
-                {activeTab === 'transform' && <TransformPanel />}
-                {activeTab === 'background' && <BackgroundPanel />}
-                {activeTab === 'border' && <BorderPanel />}
-              </div>
-
-              {/* Quick Action Footer */}
-              <div className="p-3 border-t border-gray-200 dark:border-zinc-800 bg-gray-50 dark:bg-zinc-900/80 flex items-center space-x-2">
-                <button
-                  onClick={() => setStep('export-single')}
-                  className="flex-1 py-2 px-3 text-xs font-semibold bg-gray-200 dark:bg-zinc-800 hover:bg-gray-300 dark:hover:bg-zinc-700 text-gray-800 dark:text-zinc-200 rounded-lg flex items-center justify-center space-x-1.5 transition"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Export Single</span>
-                </button>
-                <button
-                  onClick={() => setStep('layout')}
-                  className="flex-1 py-2 px-3 text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white rounded-lg transition"
-                >
-                  Continue to Layout →
-                </button>
-              </div>
+                  ))}
+                </div>
+                <div className="panel-body"><Suspense fallback={loading}><ToolPanel /></Suspense></div>
+                <div className="panel-actions">
+                  <button className="button secondary" onClick={() => openStep('layout')}>Print sheet <ArrowRight size={16} /></button>
+                  <button className="button primary" onClick={() => openStep('export-single')}><Download size={16} /> Export</button>
+                </div>
+              </aside>
             </div>
-          </div>
-        )}
-
-        {/* STEP 3: Single Export */}
-        {currentStep === 'export-single' && originalImage && (
-          <div className="flex-1 overflow-y-auto p-4">
-            <SingleExportModal />
-          </div>
-        )}
-
-        {/* STEP 4: Print Sheet Layout */}
-        {currentStep === 'layout' && originalImage && (
-          <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
-            <div className="flex-1 h-1/2 md:h-full relative overflow-hidden bg-zinc-950">
-              <LayoutWorkspace />
+          )}
+          {currentStep === 'layout' && originalImage && (
+            <div className="workspace">
+              <section className="workspace-preview" aria-label="Print sheet preview">
+                <div className="preview-heading"><span>Print preview</span></div>
+                <LayoutWorkspace />
+              </section>
+              <aside className="workspace-panel" aria-label="Print sheet settings">
+                <div className="panel-heading"><h1>Print sheet</h1></div>
+                <div className="panel-body"><LayoutSidebar /></div>
+              </aside>
             </div>
-            <div className="w-full md:w-80 lg:w-96 h-1/2 md:h-full bg-white dark:bg-zinc-900 border-t md:border-t-0 md:border-l border-gray-200 dark:border-zinc-800 flex flex-col overflow-y-auto shadow-lg">
-              <LayoutSidebar />
-            </div>
-          </div>
-        )}
-
-        {/* STEP 5: Export Print Sheet */}
-        {currentStep === 'export-layout' && originalImage && (
-          <div className="flex-1 overflow-y-auto p-4">
-            <LayoutExportModal />
-          </div>
-        )}
+          )}
+          {currentStep === 'export-single' && originalImage && <ExportPanel key="photo" />}
+          {currentStep === 'export-layout' && originalImage && <ExportPanel key="sheet" sheet />}
+        </Suspense>
       </main>
     </div>
   );
-};
+}

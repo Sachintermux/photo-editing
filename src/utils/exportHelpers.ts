@@ -1,4 +1,3 @@
-import jsPDF from 'jspdf';
 import { DPI, ExportFormat, PhotoPreset, BorderSettings, LightingAdjustments } from '../types';
 import { mmToPixels } from './unitConverter';
 import { applyLightingAdjustments } from './imageFilters';
@@ -23,6 +22,7 @@ export const renderSinglePhotoCanvas = async (
   const targetWidthPx = mmToPixels(preset.widthMm, dpi);
   const targetHeightPx = mmToPixels(preset.heightMm, dpi);
 
+  assertCanvasSize(targetWidthPx, targetHeightPx);
   canvas.width = targetWidthPx;
   canvas.height = targetHeightPx;
   const ctx = canvas.getContext('2d');
@@ -61,22 +61,13 @@ export const renderSinglePhotoCanvas = async (
 
   if (tCtx) {
     tCtx.save();
-    tCtx.translate(photoAreaW / 2, photoAreaH / 2);
+    const imageCenterX = image.naturalWidth / 2;
+    const imageCenterY = image.naturalHeight / 2;
+    tCtx.scale(photoAreaW / crop.width, photoAreaH / crop.height);
+    tCtx.translate(imageCenterX - crop.x, imageCenterY - crop.y);
     tCtx.rotate((rotation * Math.PI) / 180);
     tCtx.scale(flipH ? -1 : 1, flipV ? -1 : 1);
-
-    // Draw source cropped segment scaled into target photo area
-    tCtx.drawImage(
-      image,
-      crop.x,
-      crop.y,
-      crop.width,
-      crop.height,
-      -photoAreaW / 2,
-      -photoAreaH / 2,
-      photoAreaW,
-      photoAreaH
-    );
+    tCtx.drawImage(image, -imageCenterX, -imageCenterY);
     tCtx.restore();
 
     // Bake lighting adjustments directly into pixels
@@ -153,6 +144,7 @@ export const renderLayoutSheetCanvas = async (
   const sheetWidthPx = mmToPixels(pageWidthMm, dpi);
   const sheetHeightPx = mmToPixels(pageHeightMm, dpi);
 
+  assertCanvasSize(sheetWidthPx, sheetHeightPx);
   canvas.width = sheetWidthPx;
   canvas.height = sheetHeightPx;
   const ctx = canvas.getContext('2d');
@@ -228,53 +220,125 @@ const drawCropMarks = (
   ctx.restore();
 };
 
-/**
- * File downloader helper with Blob URL cleanup.
- */
-export const downloadCanvasFile = (
-  canvas: HTMLCanvasElement,
-  format: ExportFormat,
-  filename: string,
-  quality = 0.95
-) => {
-  if (format === 'pdf') return; // Handled separately by exportToPdf
 
-  const mimeType = format === 'jpeg' ? 'image/jpeg' : 'image/png';
+function assertCanvasSize(width: number, height: number) {
+  if (width < 1 || height < 1 || width > 16384 || height > 16384 || width * height > 40_000_000) {
+    throw new Error('This output is too large or too small to render. Adjust its dimensions or DPI.');
+  }
+}
 
-  canvas.toBlob(
-    (blob) => {
-      if (!blob) return;
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${filename}.${format === 'jpeg' ? 'jpg' : 'png'}`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    },
-    mimeType,
-    quality
-  );
-};
-
-/**
- * Export to PDF preserving 100% true physical millimeter scale.
- */
-export const exportToPdf = (
-  canvas: HTMLCanvasElement,
-  widthMm: number,
-  heightMm: number,
-  filename: string,
-  orientation: 'portrait' | 'landscape' = 'portrait'
-) => {
-  const doc = new jsPDF({
-    orientation: orientation === 'portrait' ? 'p' : 'l',
-    unit: 'mm',
-    format: [widthMm, heightMm]
+function canvasBlob(canvas: HTMLCanvasElement, mimeType: string, quality?: number): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(blob => {
+      if (!blob) reject(new Error('This device could not encode the image. Try a lower DPI.'));
+      else if (blob.type !== mimeType) reject(new Error('This browser cannot export this format. Choose JPG, PNG or PDF.'));
+      else resolve(blob);
+    }, mimeType, quality);
   });
+}
 
-  const imgData = canvas.toDataURL('image/jpeg', 0.98);
-  doc.addImage(imgData, 'JPEG', 0, 0, widthMm, heightMm, undefined, 'FAST');
-  doc.save(`${filename}.pdf`);
-};
+export async function encodeExport(
+  canvas: HTMLCanvasElement, format: ExportFormat, widthMm: number, heightMm: number,
+  quality: number, maxBytes?: number
+): Promise<Blob> {
+  const mimeType = format === 'pdf' ? 'image/jpeg' : 'image/' + format;
+  const PDF = format === 'pdf' ? (await import('jspdf')).jsPDF : null;
+
+  async function encode(atQuality: number) {
+    const image = await canvasBlob(canvas, mimeType, atQuality);
+    if (!PDF) return image;
+
+    const pdf = new PDF({
+      orientation: widthMm > heightMm ? 'landscape' : 'portrait',
+      unit: 'mm',
+      format: [widthMm, heightMm],
+      compress: true,
+    });
+    pdf.addImage(new Uint8Array(await image.arrayBuffer()), 'JPEG', 0, 0, widthMm, heightMm);
+    return pdf.output('blob');
+  }
+
+  const preferred = await encode(quality);
+  if (maxBytes === undefined || preferred.size <= maxBytes) return preferred;
+
+  if (format === 'png') {
+    throw new Error('This PNG exceeds your file size limit. Lower the DPI, choose JPG or WebP, or increase the limit.');
+  }
+
+  let lowest = 0;
+  let highest = quality;
+  let best = await encode(lowest);
+  if (best.size > maxBytes) {
+    throw new Error('This file cannot fit your limit at this resolution. Lower the DPI or increase the limit.');
+  }
+
+  for (let attempt = 0; attempt < 7; attempt += 1) {
+    const candidate = (lowest + highest) / 2;
+    const blob = await encode(candidate);
+    if (blob.size <= maxBytes) {
+      best = blob;
+      lowest = candidate;
+    } else {
+      highest = candidate;
+    }
+  }
+  return best;
+}
+
+export function downloadFile(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+let clearPrint: (() => void) | undefined;
+
+export async function printCanvas(canvas: HTMLCanvasElement, widthMm: number, heightMm: number) {
+  const image = new Image();
+  const url = URL.createObjectURL(await canvasBlob(canvas, 'image/jpeg', 0.98));
+  image.src = url;
+  image.alt = 'Print output';
+  try {
+    await image.decode();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+
+  clearPrint?.();
+  const printPage = document.createElement('div');
+  printPage.id = 'photo-print-page';
+  printPage.hidden = true;
+  printPage.append(image);
+  const style = document.createElement('style');
+  style.textContent = [
+    '@page{size:' + widthMm + 'mm ' + heightMm + 'mm;margin:0}',
+    '@media print{',
+    'html,body{margin:0!important;padding:0!important;background:white!important}',
+    'body > :not(#photo-print-page){display:none!important}',
+    '#photo-print-page{display:block!important}',
+    '#photo-print-page img{display:block;width:' + widthMm + 'mm;height:' + heightMm + 'mm}',
+    '}',
+  ].join('');
+  clearPrint = () => {
+    URL.revokeObjectURL(url);
+    printPage.remove();
+    style.remove();
+    window.removeEventListener('afterprint', clearPrintPage);
+    clearPrint = undefined;
+  };
+  const clearPrintPage = clearPrint;
+  window.addEventListener('afterprint', clearPrintPage);
+  document.head.append(style);
+  document.body.append(printPage);
+  try {
+    window.print();
+  } catch (error) {
+    clearPrintPage();
+    throw error;
+  }
+}

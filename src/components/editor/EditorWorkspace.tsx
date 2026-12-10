@@ -34,8 +34,9 @@ export const EditorWorkspace: React.FC = () => {
     if (!ctx) return;
 
     // Viewport preview dimensions
-    canvas.width = originalImage.naturalWidth;
-    canvas.height = originalImage.naturalHeight;
+    const scale = Math.min(1, 1440 / Math.max(originalImage.naturalWidth, originalImage.naturalHeight));
+    canvas.width = Math.max(1, Math.round(originalImage.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(originalImage.naturalHeight * scale));
 
     ctx.save();
     // Fill custom background color if set
@@ -48,7 +49,7 @@ export const EditorWorkspace: React.FC = () => {
     ctx.translate(canvas.width / 2, canvas.height / 2);
     ctx.rotate((rotation * Math.PI) / 180);
     ctx.scale(flipH ? -1 : 1, flipV ? -1 : 1);
-    ctx.drawImage(originalImage, -canvas.width / 2, -canvas.height / 2);
+    ctx.drawImage(originalImage, -canvas.width / 2, -canvas.height / 2, canvas.width, canvas.height);
     ctx.restore();
 
     // Bake lighting filters in real-time
@@ -56,7 +57,8 @@ export const EditorWorkspace: React.FC = () => {
   }, [originalImage, rotation, flipH, flipV, adjustments, backgroundColor]);
 
   useEffect(() => {
-    renderPreview();
+    const frame = requestAnimationFrame(renderPreview);
+    return () => cancelAnimationFrame(frame);
   }, [renderPreview]);
 
   // Handle pointer drag for crop manipulation
@@ -132,7 +134,7 @@ export const EditorWorkspace: React.FC = () => {
   const cropHeightPct = (crop.height / originalImage.naturalHeight) * 100;
 
   return (
-    <div className="relative w-full h-full flex flex-col items-center justify-center p-2 sm:p-4 bg-zinc-950 select-none overflow-hidden">
+    <div className="canvas-surface select-none">
       {/* Zoom controls floating bar */}
       <div className="absolute top-4 right-4 z-30 flex items-center bg-zinc-900/80 backdrop-blur border border-zinc-700/60 rounded-lg p-1 space-x-1 shadow-lg">
         <button
@@ -167,9 +169,9 @@ export const EditorWorkspace: React.FC = () => {
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         style={{ transform: `scale(${zoom})` }}
-        className="relative max-w-full max-h-[68vh] aspect-auto shadow-2xl transition-transform duration-100 ease-out touch-none"
+        className="editor-image relative aspect-auto shadow-2xl transition-transform duration-100 ease-out touch-none"
       >
-        <canvas ref={canvasRef} className="max-w-full max-h-[68vh] object-contain rounded block" />
+        <canvas ref={canvasRef} className="rounded" />
 
         {/* Dimmed backdrop outside of crop area */}
         <div className="absolute inset-0 pointer-events-none">

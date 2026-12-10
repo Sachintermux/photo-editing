@@ -1,6 +1,6 @@
 export type Unit = 'mm' | 'cm' | 'in';
 export type DPI = 72 | 150 | 300 | 600;
-export type ExportFormat = 'png' | 'jpeg' | 'pdf';
+export type ExportFormat = 'png' | 'jpeg' | 'webp' | 'pdf';
 export type AppStep = 'upload' | 'edit' | 'export-single' | 'layout' | 'export-layout';
 
 export interface PhotoPreset {

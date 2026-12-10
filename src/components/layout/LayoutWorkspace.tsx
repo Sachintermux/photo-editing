@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useRef, useEffect, useMemo, useState } from 'react';
 import { usePhotoStore } from '../../store/usePhotoStore';
 import { PAGE_SIZES } from '../../constants/pageSizes';
 import { calculateGrid } from '../../utils/gridCalculator';
@@ -20,7 +20,7 @@ export const LayoutWorkspace: React.FC = () => {
   } = usePhotoStore();
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [zoom, setZoom] = useState(0.7);
+  const [zoom, setZoom] = useState(1);
 
   const targetPagePreset = PAGE_SIZES.find((p) => p.id === layout.pageSizeId) || PAGE_SIZES[0];
   const pageWidthMm =
@@ -29,7 +29,7 @@ export const LayoutWorkspace: React.FC = () => {
     layout.orientation === 'portrait' ? targetPagePreset.heightMm : targetPagePreset.widthMm;
 
   // Real-time grid calculation
-  const gridResult = calculateGrid({
+  const gridResult = useMemo(() => calculateGrid({
     pageWidthMm,
     pageHeightMm,
     photoWidthMm: selectedPreset.widthMm,
@@ -41,7 +41,7 @@ export const LayoutWorkspace: React.FC = () => {
     marginLeftMm: layout.marginLeftMm,
     marginRightMm: layout.marginRightMm,
     desiredCount: layout.duplicateCount
-  });
+  }), [layout, pageWidthMm, pageHeightMm, selectedPreset]);
 
   useEffect(() => {
     if (!originalImage || !canvasRef.current) return;
@@ -81,7 +81,9 @@ export const LayoutWorkspace: React.FC = () => {
         canvasRef.current.height = sheetCanvas.height;
         ctx.drawImage(sheetCanvas, 0, 0);
       }
-    })();
+    })().catch(() => {
+      if (isMounted && canvasRef.current) canvasRef.current.width = 0;
+    });
 
     return () => {
       isMounted = false;
@@ -103,7 +105,7 @@ export const LayoutWorkspace: React.FC = () => {
   ]);
 
   return (
-    <div className="relative w-full h-full flex flex-col items-center justify-center p-4 bg-zinc-950 select-none overflow-auto">
+    <div className="canvas-surface select-none">
       {/* Zoom controls floating bar */}
       <div className="absolute top-4 right-4 z-30 flex items-center bg-zinc-900/80 backdrop-blur border border-zinc-700/60 rounded-lg p-1 space-x-1 shadow-lg">
         <button
@@ -122,7 +124,7 @@ export const LayoutWorkspace: React.FC = () => {
           <ZoomIn className="w-4 h-4" />
         </button>
         <button
-          onClick={() => setZoom(0.7)}
+          onClick={() => setZoom(1)}
           className="p-1.5 text-zinc-300 hover:text-white hover:bg-zinc-800 rounded"
         >
           <Maximize2 className="w-3.5 h-3.5" />
@@ -138,9 +140,9 @@ export const LayoutWorkspace: React.FC = () => {
 
       <div
         style={{ transform: `scale(${zoom})` }}
-        className="transition-transform duration-100 ease-out shadow-2xl p-1 bg-white"
+        className="sheet-image transition-transform duration-100 ease-out shadow-2xl bg-white"
       >
-        <canvas ref={canvasRef} className="max-w-none block shadow-lg" />
+        <canvas ref={canvasRef} className="shadow-lg" />
       </div>
     </div>
   );
