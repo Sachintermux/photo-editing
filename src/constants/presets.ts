@@ -10,6 +10,14 @@ export const PHOTO_PRESETS: PhotoPreset[] = [
     description: 'UK, EU, Schengen, Australia, India, Singapore, New Zealand'
   },
   {
+    id: 'indian-passport-31-5-39',
+    name: 'Indian Passport Size Photo',
+    category: 'passport',
+    widthMm: 31.5,
+    heightMm: 39,
+    description: 'Common Indian passport-size photo print'
+  },
+  {
     id: 'us-passport-2x2',
     name: 'US Passport / Visa (2 x 2 in)',
     category: 'passport',

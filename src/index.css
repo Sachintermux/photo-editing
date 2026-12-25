@@ -115,7 +115,12 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .export-panel > .field-note, .form-error { margin-top: 10px; }
 .form-error { color: var(--danger); font-size: 13px; }
 .loading { padding: 24px; color: var(--muted); }
-.size-fields { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.size-heading { display: flex; align-items: center; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.ratio-toggle { display: inline-flex; gap: 6px; align-items: center; padding: 6px 10px; min-height: 36px; border-radius: 9px; font-size: 13px; font-weight: 650; color: var(--muted); border: 1px solid var(--line); }
+.ratio-toggle[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent-soft); border-color: transparent; }
+.ratio-toggle:hover { border-color: var(--accent); }
+.size-fields { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(84px, .9fr); }
+.size-fields input { font-variant-numeric: tabular-nums; padding-inline: 7px; }
 .size-apply { width: 100%; margin-top: 9px; }
 
 @media (max-width: 760px) {

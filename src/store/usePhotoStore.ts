@@ -39,6 +39,8 @@ interface PhotoStoreState {
 
   // Preset & Sizing
   selectedPreset: PhotoPreset;
+  sizeRatioLocked: boolean;
+  setSizeRatioLocked: (locked: boolean) => void;
   customWidth: number;
   customHeight: number;
   unit: Unit;
@@ -138,6 +140,8 @@ export const usePhotoStore = create<PhotoStoreState>((set, get) => ({
     }),
 
   selectedPreset: DEFAULT_PRESET,
+  sizeRatioLocked: true,
+  setSizeRatioLocked: (locked) => set({ sizeRatioLocked: locked }),
   customWidth: 35,
   customHeight: 45,
   unit: 'mm',
