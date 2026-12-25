@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowLeft, Download, Printer } from 'lucide-react';
-import { PAGE_SIZES } from '../../constants/pageSizes';
+import { paperFor } from '../../constants/pageSizes';
 import { usePhotoStore } from '../../store/usePhotoStore';
 import { DPI, ExportFormat } from '../../types';
 import { calculateGrid } from '../../utils/gridCalculator';
@@ -21,7 +21,7 @@ export default function ExportPanel({ sheet = false }: { sheet?: boolean }) {
   const [busy, setBusy] = useState<'print' | 'download' | null>(null);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
-  const paper = PAGE_SIZES.find(page => page.id === layout.pageSizeId) ?? PAGE_SIZES[0];
+  const paper = paperFor(layout);
   const landscape = layout.orientation === 'landscape';
   const widthMm = sheet ? (landscape ? paper.heightMm : paper.widthMm) : selectedPreset.widthMm;
   const heightMm = sheet ? (landscape ? paper.widthMm : paper.heightMm) : selectedPreset.heightMm;
@@ -53,6 +53,18 @@ export default function ExportPanel({ sheet = false }: { sheet?: boolean }) {
       const flatten = Boolean(sheet || action === 'print' || format === 'jpeg' || format === 'pdf');
       const photo = await renderSinglePhotoCanvas(originalImage, crop, rotation, flipH, flipV, selectedPreset, resolution,
         adjustments, border, flatten && backgroundColor === 'transparent' ? '#ffffff' : backgroundColor);
+      if (grid && layout.duplicateCount > grid.maxCapacity) {
+        if (action === 'download' && (format !== 'pdf' || limit !== undefined)) {
+          throw Error('Choose PDF without a file limit for multiple sheets.');
+        }
+        const {deliver} = await import('../../shop/engine');
+        const {paginate} = await import('../../shop/core');
+        const batches = paginate(layout.duplicateCount, grid.maxCapacity);
+        setStatus(await deliver(batches.length, widthMm, heightMm, i =>
+          renderLayoutSheetCanvas(photo, widthMm, heightMm, resolution, grid.cells.slice(0,batches[i]), layout.showCuttingGuides),
+          fileName.trim() || 'photo-print-sheet', action === 'print', quality));
+        return;
+      }
       const canvas = grid
         ? await renderLayoutSheetCanvas(photo, widthMm, heightMm, resolution, grid.cells, layout.showCuttingGuides)
         : photo;
@@ -63,7 +75,7 @@ export default function ExportPanel({ sheet = false }: { sheet?: boolean }) {
       }
 
       const blob = await encodeExport(canvas, format, widthMm, heightMm, quality, limit);
-      downloadFile(blob, (fileName.trim() || (sheet ? 'photo-print-sheet' : 'edited-photo')) + '.' + extensions[format].toLowerCase());
+      await downloadFile(blob, (fileName.trim() || (sheet ? 'photo-print-sheet' : 'edited-photo')) + '.' + extensions[format].toLowerCase());
       const bytes = blob.size;
       setStatus(`${formats[format]} ready · ${bytes < 1_000_000 ? (bytes / 1_000).toFixed(1) + ' KB' : (bytes / 1_000_000).toFixed(2) + ' MB'}`);
     } catch (failure) {

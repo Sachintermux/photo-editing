@@ -1,6 +1,5 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { ArrowRight, Crop, Download, FlipHorizontal2, Palette, SlidersHorizontal, Square } from 'lucide-react';
-import { Header } from './components/common/Header';
 import { StepperNav } from './components/common/StepperNav';
 import { DropZone } from './components/upload/DropZone';
 import { usePhotoStore } from './store/usePhotoStore';
@@ -26,14 +25,10 @@ const tools = [
 const loading = <p className="loading" role="status">Loading tools…</p>;
 
 export function App() {
-  const [darkMode, setDarkMode] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
   const [activeTool, setActiveTool] = useState(0);
   const { currentStep, originalImage, setStep } = usePhotoStore();
   const ToolPanel = tools[activeTool].panel;
 
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', darkMode);
-  }, [darkMode]);
 
   function openStep(step: typeof currentStep) {
     setStep(step);
@@ -42,7 +37,6 @@ export function App() {
 
   return (
     <div className="app-shell">
-      <Header darkMode={darkMode} setDarkMode={setDarkMode} />
       {originalImage && <StepperNav />}
       <main className="app-main">
         {currentStep === 'upload' && <DropZone />}

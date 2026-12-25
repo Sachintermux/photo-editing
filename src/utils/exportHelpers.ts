@@ -165,7 +165,7 @@ export const renderLayoutSheetCanvas = async (
 
     // Cutting guides (trim marks) around each photo
     if (showCuttingGuides) {
-      drawCropMarks(ctx, xPx, yPx, wPx, hPx, mmToPixels(2.5, dpi));
+      drawCropMarks(ctx, xPx, yPx, wPx, hPx, mmToPixels(0.7, dpi));
     }
   }
 
@@ -285,7 +285,8 @@ export async function encodeExport(
   return best;
 }
 
-export function downloadFile(blob: Blob, filename: string) {
+export async function downloadFile(blob: Blob, filename: string) {
+  if (window.ShopAndroid) return (await import('../shop/engine')).androidSave(blob,filename);
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -299,6 +300,10 @@ export function downloadFile(blob: Blob, filename: string) {
 let clearPrint: (() => void) | undefined;
 
 export async function printCanvas(canvas: HTMLCanvasElement, widthMm: number, heightMm: number) {
+  if (window.ShopAndroid) {
+    const pdf = await encodeExport(canvas,'pdf',widthMm,heightMm,.98);
+    return (await import('../shop/engine')).androidSave(pdf,'photo.pdf',true);
+  }
   const image = new Image();
   const url = URL.createObjectURL(await canvasBlob(canvas, 'image/jpeg', 0.98));
   image.src = url;

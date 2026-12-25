@@ -16,6 +16,19 @@ export const BackgroundPanel: React.FC = () => {
     setIsAiRemovingBg
   } = usePhotoStore();
 
+  const [tolerance, setTolerance] = React.useState(40);
+  const [before, setBefore] = React.useState<HTMLImageElement>();
+  async function removePlain() {
+    if (!originalImage) return;
+    try {
+      const clean = (await import('../../shop/plain')).cleanPaper(originalImage,tolerance);
+      const image = new Image();
+      image.src = clean.toDataURL();
+      await image.decode();
+      setBefore(originalImage);
+      usePhotoStore.setState({originalImage:image,imageSrc:image.src});
+    } catch {alert('Try a smaller photo with an even background.')}
+  }
   const colorPresets = [
     { name: 'Transparent', value: 'transparent' },
     { name: 'Pure White (US/EU Standard)', value: '#FFFFFF' },
@@ -51,7 +64,11 @@ export const BackgroundPanel: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <div>
+      <p>Plain background · sample from the top left</p>
+      <label>Colour tolerance {tolerance}<input type="range" min="1" max="110" value={tolerance} onChange={e=>setTolerance(+e.target.value)}/></label>
+      <button className="button secondary" onClick={removePlain}>Remove plain background</button>
+      {before && <button className="button secondary" onClick={()=>{usePhotoStore.setState({originalImage:before,imageSrc:before.src});setBefore(undefined)}}>Undo removal</button>}
+      {!window.ShopAndroid && <div>
         <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-zinc-400 mb-2">
           AI Background Isolation
         </label>
@@ -87,7 +104,7 @@ export const BackgroundPanel: React.FC = () => {
             </div>
           </div>
         )}
-      </div>
+      </div>}
 
       <div className="pt-2 border-t border-gray-200 dark:border-zinc-800">
         <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-zinc-400 mb-2">

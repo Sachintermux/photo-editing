@@ -1,6 +1,6 @@
 import React, { useRef, useEffect, useMemo, useState } from 'react';
 import { usePhotoStore } from '../../store/usePhotoStore';
-import { PAGE_SIZES } from '../../constants/pageSizes';
+import { paperFor } from '../../constants/pageSizes';
 import { calculateGrid } from '../../utils/gridCalculator';
 import { renderSinglePhotoCanvas, renderLayoutSheetCanvas } from '../../utils/exportHelpers';
 import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
@@ -20,9 +20,10 @@ export const LayoutWorkspace: React.FC = () => {
   } = usePhotoStore();
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [preview, setPreview] = useState(0);
   const [zoom, setZoom] = useState(1);
 
-  const targetPagePreset = PAGE_SIZES.find((p) => p.id === layout.pageSizeId) || PAGE_SIZES[0];
+  const targetPagePreset = paperFor(layout);
   const pageWidthMm =
     layout.orientation === 'portrait' ? targetPagePreset.widthMm : targetPagePreset.heightMm;
   const pageHeightMm =
@@ -43,6 +44,8 @@ export const LayoutWorkspace: React.FC = () => {
     desiredCount: layout.duplicateCount
   }), [layout, pageWidthMm, pageHeightMm, selectedPreset]);
 
+  const total = gridResult.maxCapacity ? Math.ceil(layout.duplicateCount / gridResult.maxCapacity) : 1;
+  const page = Math.min(total - 1, preview);
   useEffect(() => {
     if (!originalImage || !canvasRef.current) return;
 
@@ -70,7 +73,7 @@ export const LayoutWorkspace: React.FC = () => {
         pageWidthMm,
         pageHeightMm,
         150,
-        gridResult.cells,
+        gridResult.cells.slice(0, layout.duplicateCount - page * gridResult.maxCapacity),
         layout.showCuttingGuides
       );
 
@@ -101,7 +104,7 @@ export const LayoutWorkspace: React.FC = () => {
     backgroundColor,
     pageWidthMm,
     pageHeightMm,
-    gridResult.cells
+    gridResult.cells, gridResult.maxCapacity, page
   ]);
 
   return (
@@ -131,8 +134,12 @@ export const LayoutWorkspace: React.FC = () => {
         </button>
       </div>
 
-      {/* Grid Warning notification */}
-      {gridResult.warning && (
+      {total > 1 && <div className="absolute bottom-4 z-30 flex items-center gap-3 rounded-xl bg-white text-zinc-900 p-2 text-sm">
+        <button disabled={!page} onClick={()=>setPreview(page-1)}>‹ Previous</button>
+        <span>Sheet {page+1} / {total}</span>
+        <button disabled={page+1>=total} onClick={()=>setPreview(page+1)}>Next ›</button>
+      </div>}
+      {total === 1 && gridResult.warning && (
         <div className="absolute bottom-4 z-30 bg-amber-500/90 text-zinc-950 font-semibold text-xs px-3 py-1.5 rounded-full shadow-lg backdrop-blur">
           {gridResult.warning}
         </div>

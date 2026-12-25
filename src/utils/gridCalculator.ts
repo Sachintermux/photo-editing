@@ -31,6 +31,13 @@ export interface GridResult {
 }
 
 export const calculateGrid = (input: GridCalculationInput): GridResult => {
+  if ([input.pageWidthMm,input.pageHeightMm,input.photoWidthMm,input.photoHeightMm,
+      input.marginLeftMm,input.marginRightMm,input.marginTopMm,input.marginBottomMm,
+      input.spacingHorizontalMm,input.spacingVerticalMm].some(v => !Number.isFinite(v) || v < 0) ||
+      Math.min(input.photoWidthMm, input.photoHeightMm) < 1 ||
+      !Number.isInteger(input.desiredCount) || input.desiredCount < 1 || input.desiredCount > 250) {
+    return {cols:0,rows:0,maxCapacity:0,cells:[],actualGridWidthMm:0,actualGridHeightMm:0,warning:'Check dimensions and check the copy count.'};
+  }
   const usableWidth = input.pageWidthMm - input.marginLeftMm - input.marginRightMm;
   const usableHeight = input.pageHeightMm - input.marginTopMm - input.marginBottomMm;
 
@@ -58,8 +65,9 @@ export const calculateGrid = (input: GridCalculationInput): GridResult => {
   const activeRows = Math.ceil(renderCount / cols);
 
   // Calculate bounding box for centering
-  const actualGridWidthMm = cols > 1
-    ? (cols * input.photoWidthMm) + ((cols - 1) * input.spacingHorizontalMm)
+  const activeCols = Math.min(cols, renderCount);
+  const actualGridWidthMm = activeCols > 1
+    ? (activeCols * input.photoWidthMm) + ((activeCols - 1) * input.spacingHorizontalMm)
     : input.photoWidthMm;
 
   const actualGridHeightMm = activeRows > 1
@@ -68,17 +76,13 @@ export const calculateGrid = (input: GridCalculationInput): GridResult => {
 
   // Center alignment within margins
   const startX = input.marginLeftMm + (usableWidth - actualGridWidthMm) / 2;
-  const startY = input.marginTopMm;
-// console.log(usableHeight)
-//   const startX = input.marginLeftMm;
-//   const startY = input.marginTopMm;
+  const startY = input.marginTopMm + (usableHeight - actualGridHeightMm) / 2;
 
   const cells: PhotoCellPosition[] = [];
   for (let i = 0; i < renderCount; i++) {
     const r = Math.floor(i / cols);
     const c = i % cols;
     const xMm = startX + c * (input.photoWidthMm + input.spacingHorizontalMm);
-//     const yMm = 0;
 
     const yMm = startY + r * (input.photoHeightMm + input.spacingVerticalMm);
 
@@ -99,7 +103,7 @@ export const calculateGrid = (input: GridCalculationInput): GridResult => {
     actualGridWidthMm,
     actualGridHeightMm,
     warning: input.desiredCount > maxCapacity
-      ? `Only ${maxCapacity} photos fit on this page. Decrease margins or spacing to fit more.`
+      ? `${maxCapacity} photos fit on this page. Print or download PDF for all copies.`
       : undefined
   };
 };

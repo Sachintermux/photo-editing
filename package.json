@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "tsc && vite build && node scripts/offline.mjs",
+    "test": "node --test tests/core.test.mjs",
+    "smoke": "node tests/smoke.cjs && node tests/cache.cjs",
     "preview": "vite preview"
   },
   "dependencies": {

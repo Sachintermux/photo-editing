@@ -73,4 +73,9 @@ export const PAGE_SIZES: PageSizePreset[] = [
   }
 ];
 
+export function paperFor(layout: {pageSizeId:string;customPageWidthMm:number;customPageHeightMm:number}) {
+  const preset = PAGE_SIZES.find(p => p.id === layout.pageSizeId) ?? PAGE_SIZES[0];
+  return preset.id === 'custom' ? {...preset, widthMm: layout.customPageWidthMm, heightMm: layout.customPageHeightMm} : preset;
+}
+
 export const DEFAULT_PAGE_SIZE = PAGE_SIZES[0];

@@ -1,5 +1,5 @@
 import React from 'react';
-import { PAGE_SIZES } from '../../constants/pageSizes';
+import { PAGE_SIZES, paperFor } from '../../constants/pageSizes';
 import { usePhotoStore } from '../../store/usePhotoStore';
 import { calculateGrid } from '../../utils/gridCalculator';
 import { Grid, Sparkles, Scissors } from 'lucide-react';
@@ -7,7 +7,7 @@ import { Grid, Sparkles, Scissors } from 'lucide-react';
 export const LayoutSidebar: React.FC = () => {
   const { layout, setLayout, selectedPreset, setStep } = usePhotoStore();
 
-  const targetPagePreset = PAGE_SIZES.find((p) => p.id === layout.pageSizeId) || PAGE_SIZES[0];
+  const targetPagePreset = paperFor(layout);
   const pageWidthMm =
     layout.orientation === 'portrait' ? targetPagePreset.widthMm : targetPagePreset.heightMm;
   const pageHeightMm =
@@ -29,7 +29,7 @@ export const LayoutSidebar: React.FC = () => {
 
   return (
     <div className="p-4 space-y-4 text-xs">
-      {/* Page Size & Orientation */}
+      <div className="flex gap-2">{[4,8,12].map(n=><button key={n} className="button secondary" onClick={()=>setLayout({duplicateCount:n})}>{n} copies</button>)}</div>
       <div>
         <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-zinc-400 mb-1.5">
           Paper / Sheet Size
@@ -45,6 +45,11 @@ export const LayoutSidebar: React.FC = () => {
             </option>
           ))}
         </select>
+        {layout.pageSizeId==='custom' && <div className="flex gap-2">
+          {(['customPageWidthMm','customPageHeightMm'] as const).map((key,i)=><label key={key}>{i?'Height':'Width'} (mm)
+            <input className="w-full p-2 dark:bg-zinc-800" type="number" min={1} max={600} step="0.1" value={layout[key]||''} onChange={e=>setLayout({[key]:Math.min(600,Math.max(0,+e.target.value))})}/>
+          </label>)}
+        </div>}
       </div>
 
       <div>
@@ -75,7 +80,7 @@ export const LayoutSidebar: React.FC = () => {
             Copies Count
           </label>
           <button
-            onClick={() => setLayout({ duplicateCount: grid.maxCapacity })}
+            onClick={() => setLayout({ duplicateCount: Math.max(1,Math.min(100,grid.maxCapacity)) })}
             className="flex items-center space-x-1 text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:underline"
           >
             <Sparkles className="w-3 h-3" />
@@ -87,13 +92,13 @@ export const LayoutSidebar: React.FC = () => {
           <input
             type="number"
             min={1}
-            max={grid.maxCapacity || 50}
+            max={100}
             value={layout.duplicateCount}
-            onChange={(e) => setLayout({ duplicateCount: parseInt(e.target.value, 10) || 1 })}
+            onChange={(e) => setLayout({ duplicateCount: Math.min(100,Math.max(1,parseInt(e.target.value, 10) || 1)) })}
             className="w-full px-3 py-2 text-xs bg-gray-100 dark:bg-zinc-800 border border-gray-300 dark:border-zinc-700 rounded-lg font-mono font-bold"
           />
           <span className="text-gray-500 dark:text-zinc-400 whitespace-nowrap">
-            of max {grid.maxCapacity}
+            copies · {grid.maxCapacity} fit on one sheet
           </span>
         </div>
       </div>
