@@ -47,11 +47,7 @@ export const BorderPanel: React.FC = () => {
             </div>
             <input
               type="range"
-<<<<<<< HEAD
               min={0.2}
-=======
-              min={0.1}
->>>>>>> cf91cda440808ab3408c2d25e08e7fef6b8cb54c
               max={5}
               step={0.1}
               value={border.widthMm}

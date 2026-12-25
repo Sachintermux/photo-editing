@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # PhotoCraft Studio 📸
 
 A client-side web application for editing photos, resizing them to international passport & print standards, and automatically arranging duplicate copies on printable sheets (A4, 4x6", Letter, etc.) with cut marks and 100% true-to-scale PDF/image exports.
@@ -27,11 +26,15 @@ A client-side web application for editing photos, resizing them to international
     - 72, 150, 300, and 600 DPI rendering.
     - Generates PDFs with physical millimeter scales so prints match official embassy requirements without distortion.
 
-## Getting Started
+## Getting started
 
-### 1. Install Dependencies
-```bash
-npm install
-=======
-# photo-editing
->>>>>>> 9b845adef44ec448a2e0149ca812904d3b044964
+Use Node.js 22 and run the following commands from the repository root.
+
+```sh
+npm ci
+npm run dev
+```
+
+## Production build
+
+Run `npm run build` to type-check the app and build the `dist` directory. Netlify uses the build command, publish directory and cross-origin isolation headers in `netlify.toml`. Commit the lockfile and keep installed dependencies out of Git.

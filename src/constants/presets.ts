@@ -2,17 +2,6 @@ import { PhotoPreset } from '../types';
 
 export const PHOTO_PRESETS: PhotoPreset[] = [
   {
-<<<<<<< HEAD
-=======
-    id: 'passport-26x34',
-    name: 'Standard Passport (26 x 34 mm) India',
-    category: 'passport',
-    widthMm: 26,
-    heightMm: 34,
-    description: 'India'
-  },
-  {
->>>>>>> cf91cda440808ab3408c2d25e08e7fef6b8cb54c
     id: 'passport-35-45',
     name: 'Standard Passport (35 x 45 mm)',
     category: 'passport',

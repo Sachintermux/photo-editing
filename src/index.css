@@ -2,7 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 
-<<<<<<< HEAD
 :root {
   color-scheme: light;
   --background: #f6f5fa;
@@ -148,28 +147,3 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
   .export-inputs { grid-template-columns: minmax(0, 1fr); }
   .export-actions .button { flex: 1; padding-inline: 8px; }
 }
-=======
-/* Supports dark mode class toggle across Tailwind v3 & v4 */
-@custom-variant dark (&:where(.dark, .dark *));
-
-html, body {
-  overscroll-behavior-y: contain;
-  touch-action: pan-x pan-y;
-}
-
-/* Custom scrollbars */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: rgba(156, 163, 175, 0.4);
-  border-radius: 4px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(156, 163, 175, 0.7);
-}
->>>>>>> cf91cda440808ab3408c2d25e08e7fef6b8cb54c
