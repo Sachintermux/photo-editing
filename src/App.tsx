@@ -4,6 +4,7 @@ import { StepperNav } from './components/common/StepperNav';
 import { DropZone } from './components/upload/DropZone';
 import { usePhotoStore } from './store/usePhotoStore';
 
+const Perspective = lazy(() => import('./shop/Perspective'));
 const EditorWorkspace = lazy(() => import('./components/editor/EditorWorkspace').then(module => ({ default: module.EditorWorkspace })));
 const SizePanel = lazy(() => import('./components/editor/SizePanel').then(module => ({ default: module.SizePanel })));
 const AdjustmentsPanel = lazy(() => import('./components/editor/AdjustmentsPanel').then(module => ({ default: module.AdjustmentsPanel })));
@@ -25,8 +26,22 @@ const tools = [
 const loading = <p className="loading" role="status">Loading tools…</p>;
 
 export function App() {
+  const [perspective, openCrop] = useState(false);
+  const [previous, remember] = useState<HTMLImageElement>();
+  const [message, report] = useState('');
   const [activeTool, setActiveTool] = useState(0);
   const { currentStep, originalImage, setStep } = usePhotoStore();
+  async function applyCrop(c: HTMLCanvasElement) {
+    try {
+      const image = new Image();
+      image.src = c.toDataURL();
+      await image.decode();
+      if (usePhotoStore.getState().originalImage !== originalImage) return;
+      remember(originalImage!);
+      usePhotoStore.getState().setImage(image, image.src);
+      openCrop(false);
+    } catch { report('Could not apply this crop. Try a smaller image.'); openCrop(false); }
+  }
   const ToolPanel = tools[activeTool].panel;
 
 
@@ -58,7 +73,14 @@ export function App() {
                     </button>
                   ))}
                 </div>
-                <div className="panel-body"><Suspense fallback={loading}><ToolPanel /></Suspense></div>
+                <div className="panel-body">
+                  {activeTool === 0 && <div className="actions mb-3">
+                    <button className="button secondary" onClick={()=>{report('');openCrop(true)}}>Perspective crop</button>
+                    {previous && <button onClick={()=>{usePhotoStore.getState().setImage(previous,previous.src);remember(undefined)}}>Undo crop</button>}
+                    {message && <p role="alert">{message}</p>}
+                  </div>}
+                  {perspective && <Perspective image={originalImage} onApply={applyCrop} onClose={()=>openCrop(false)}/>}
+                  <Suspense fallback={loading}><ToolPanel /></Suspense></div>
                 <div className="panel-actions">
                   <button className="button secondary" onClick={() => openStep('layout')}>Print sheet <ArrowRight size={16} /></button>
                   <button className="button primary" onClick={() => openStep('export-single')}><Download size={16} /> Export</button>

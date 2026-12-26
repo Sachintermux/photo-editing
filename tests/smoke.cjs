@@ -58,6 +58,23 @@ async function test(){
   await deskUpload(png)
   assert.ok(await page.getByRole('button',{name:'Save PDF'}).isDisabled())
   await deskUpload(png)
+  // Inspect the actual printable preview. Purple squares should move to the
+  // left/right or upper/lower halves, with a clear gap between them.
+  async function checkPair(layout) {
+    await page.getByLabel('Layout').selectOption(layout)
+    await page.waitForFunction(()=>document.querySelector('.deskpaper canvas')?.width>10)
+    await page.waitForFunction(horizontal=>{
+      const c=document.querySelector('.deskpaper canvas')
+      if(!c||c.width<10)return false
+      const ctx=c.getContext('2d')
+      const ink=(x,y)=>ctx.getImageData(c.width*x-24,c.height*y-24,48,48).data.some((p,i)=>i%4===1&&p<190)
+      return horizontal?ink(.25,.5)&&ink(.75,.5)&&!ink(.5,.25):ink(.5,.25)&&ink(.5,.75)&&!ink(.25,.5)
+    },layout==='horizontal')
+  }
+  await checkPair('horizontal')
+  await checkPair('pair')
+  await page.getByLabel('Size by').selectOption('height')
+  await page.getByLabel('Size · 0 for fit').fill('55')
   await click('Back 1')
   await click('Move earlier')
   await click('Rotate page')
@@ -94,9 +111,30 @@ async function test(){
   await go(3);await deskUpload([png,png])
   await page.getByLabel('Copies of selected photo').fill('2')
   await download('Save PDF',3,101.6)
+  await go(6)
+  await page.evaluate(()=>{
+    const c=document.createElement('canvas')
+    c.width=480;c.height=360
+    const ctx=c.getContext('2d')
+    navigator.mediaDevices.getUserMedia=async()=>{
+      const stream=c.captureStream(10)
+      window.testTrack=stream.getVideoTracks()[0]
+      const t=setInterval(()=>{ctx.fillRect(0,0,480,360);if(window.testTrack.readyState==='ended')clearInterval(t)},60)
+      return stream
+    }
+  })
+  await click('Camera')
+  await click('Capture')
+  await page.getByText('Apply corners').waitFor()
+  await page.waitForFunction(()=>window.testTrack.readyState==='ended')
+  await click('Apply corners')
   await go(6);await deskUpload(png)
   await click('Crop & straighten');await click('Apply corners');await download('Save PDF')
   await go(4)
+  for(const name of ['Gallery','Blueprint','Classic','Botanical']){
+    await page.locator('.studio-themes button').filter({hasText:name}).click()
+    await page.waitForFunction(()=>!document.querySelector('.board input[type=checkbox]').disabled)
+  }
   await page.getByLabel('QR link or text').fill('https://example.org')
   await page.getByLabel('Back artwork').setInputFiles(png)
   await page.getByText(/Front/).first().waitFor()
@@ -108,6 +146,21 @@ async function test(){
   await page.getByText(/A4 · 10 sheets/).waitFor()
   await page.getByLabel('I checked the proof').check()
   await download('Save PDF',10)
+  await go(4)
+  await page.getByLabel('Copies',{exact:true}).fill('1')
+  await page.getByLabel('Use finished artwork').setInputFiles(file)
+  await page.getByLabel('Arrange both sides').selectOption('horizontal')
+  await click('Zoom back')
+  await page.getByText(/Detail view/).waitFor()
+  await click('Sheet view')
+  await click('Perspective crop')
+  await page.getByRole('button',{name:'Corner 1'}).press('ArrowRight')
+  await click('Apply crop')
+  await page.getByLabel('I checked the proof').check()
+  await download('Save PDF')
+  await page.getByLabel('Arrange both sides').selectOption('vertical')
+  await page.getByLabel('I checked the proof').check()
+  await download('Save PDF')
   await go(8)
   await page.getByLabel('Quantity').fill('3')
   await page.getByLabel(/Rate per item/).fill('10.20')
@@ -115,8 +168,14 @@ async function test(){
   await click('Due')
   await page.locator('.note').filter({hasText:/Paid .*30.60/}).waitFor()
   await download('PDF',1,80)
+  await click('Remove')
+  await page.getByRole('button',{name:/Save rate/}).click()
+  await page.getByText(/#2 · Passport/).waitFor()
   await go(0)
   await page.locator('input[type=file]').first().setInputFiles(png)
+  await click('Perspective crop')
+  await click('Apply crop')
+  await click('Undo crop')
   const presets=page.locator('.preset-picker')
   assert.equal(await presets.inputValue(),'indian-passport-31-5-39')
   await presets.selectOption('passport-35-45')

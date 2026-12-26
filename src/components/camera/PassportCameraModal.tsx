@@ -40,7 +40,14 @@ export const PassportCameraModal: React.FC<PassportCameraModalProps> = ({
   }, []);
 
   // Stop camera tracks cleanly
+  const generation = useRef(0);
+  const captureTimer = useRef<number>();
+  const [ready,setReady] = useState(false);
   const stopStream = useCallback(() => {
+    generation.current++;
+    window.clearInterval(captureTimer.current);
+    setReady(false);
+    setCountdown(null);
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
@@ -50,6 +57,7 @@ export const PassportCameraModal: React.FC<PassportCameraModalProps> = ({
   // Start camera stream with selected facingMode
   const startCamera = useCallback(async () => {
     stopStream();
+    const request = generation.current;
     setCameraError(null);
 
     try {
@@ -62,13 +70,19 @@ export const PassportCameraModal: React.FC<PassportCameraModalProps> = ({
         audio: false
       });
 
+      if (request !== generation.current || !videoRef.current) {
+        stream.getTracks().forEach(track=>track.stop());
+        return;
+      }
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
-        videoRef.current.play();
+        await videoRef.current.play();
+        if (request === generation.current) setReady(true);
       }
     } catch (err: any) {
-      console.error('Camera access error:', err);
+      if (request !== generation.current) return;
+      stopStream();
       setCameraError(
         err.name === 'NotAllowedError'
           ? 'Camera permission denied. Please allow camera access in your browser settings.'
@@ -209,11 +223,7 @@ export const PassportCameraModal: React.FC<PassportCameraModalProps> = ({
     const ctx = snapCanvas.getContext('2d');
     if (!ctx) return;
 
-    // Flip horizontally if front camera (mirror effect)
-    if (facingMode === 'user') {
-      ctx.translate(snapCanvas.width, 0);
-      ctx.scale(-1, 1);
-    }
+    // Mirror only the live preview. Keep saved text readable.
 
     ctx.drawImage(video, 0, 0, snapCanvas.width, snapCanvas.height);
     const dataUrl = snapCanvas.toDataURL('image/jpeg', 0.96);
@@ -227,7 +237,7 @@ export const PassportCameraModal: React.FC<PassportCameraModalProps> = ({
     if (timerEnabled) {
       setCountdown(3);
       let remaining = 3;
-      const timer = setInterval(() => {
+      const timer = captureTimer.current = window.setInterval(() => {
         remaining -= 1;
         if (remaining <= 0) {
           clearInterval(timer);
@@ -399,7 +409,7 @@ export const PassportCameraModal: React.FC<PassportCameraModalProps> = ({
         {/* Shutter Button */}
         <button
           onClick={handleCaptureClick}
-          disabled={countdown !== null}
+          disabled={!ready || countdown !== null}
           className={`relative w-20 h-20 rounded-full border-4 flex items-center justify-center transition-transform active:scale-95 ${
             isPerfect
               ? 'border-emerald-400 bg-white shadow-[0_0_20px_rgba(52,211,153,0.6)]'

@@ -9,7 +9,19 @@ export default function Till({hi}:{hi:boolean}){
  const [index,choose]=useState(0),[qty,setQty]=useState(1),[day,date]=useState(dayKey()),[err,error]=useState('')
  const today=orders.filter(o=>o.date===day)
  function persist(next:Ticket[],r=rates){
-   try{localStorage.setItem('orders',JSON.stringify(next));localStorage.setItem('rates',JSON.stringify(r));setOrders(next);error('')}
+   try{
+     const disk=read<Ticket[]>('orders',[])
+     if(JSON.stringify(disk)!==JSON.stringify(orders)){
+       setOrders(disk);setRates(read('rates',rates))
+       error('Orders changed in another tab. Check the list and retry.')
+       return
+     }
+     const sequence=Math.max(read('orderSequence',0),orders[0]?.id||0,next[0]?.id||0)
+     localStorage.setItem('orderSequence',String(sequence))
+     localStorage.setItem('rates',JSON.stringify(r))
+     localStorage.setItem('orders',JSON.stringify(next))
+     setOrders(next);error('')
+   }
    catch{error('Device storage full or unavailable. Save a receipt separately.')}
  }
  const update=(ticket:Ticket)=>persist(orders.map(o=>o.id===ticket.id?ticket:o))
@@ -30,7 +42,7 @@ export default function Till({hi}:{hi:boolean}){
  <label>{L('Quantity','मात्रा')}<input type="number" min={1} value={qty} onChange={e=>setQty(+e.target.value)}/></label>
  <label>{L('Rate per item','प्रति पीस दर')} (₹)<input type="number" value={rates[index]} min={0} step=".01" onChange={e=>setRates(rates.map((r,i)=>i===index?Math.round(+e.target.value*100)/100:r))}/></label>
  </div>
- <button className="button primary" disabled={!valid} onClick={()=>{date(dayKey());persist([{id:(orders[0]?.id||0)+1,date:dayKey(),service:index,qty,rate:rates[index],done:false,paid:false},...orders])}}>{L('Save rate & add order','दर और ऑर्डर सेव करें')} · ₹{valid?price(qty,rates[index]).toFixed(2):'—'}</button>
+ <button className="button primary" disabled={!valid} onClick={()=>{date(dayKey());persist([{id:Math.max(read('orderSequence',0),orders[0]?.id||0)+1,date:dayKey(),service:index,qty,rate:rates[index],done:false,paid:false},...orders])}}>{L('Save rate & add order','दर और ऑर्डर सेव करें')} · ₹{valid?price(qty,rates[index]).toFixed(2):'—'}</button>
  <p className="muted">{L('Local to this device. No customer names, photos or file paths are stored.','इसी डिवाइस पर हिसाब रहेगा। ग्राहक का नाम या फोटो सेव नहीं होगा।')}</p>
  <label>{L('Order date','ऑर्डर का दिन')}<input type="date" value={day} onChange={e=>date(e.target.value)}/></label>
  <div className="note">{today.length} {L('orders','ऑर्डर')} · {L('Paid','मिला')} ₹{today.reduce((sum,o)=>sum+(o.paid?price(o.qty,o.rate):0),0).toFixed(2)} · {L('Due','बाकी')} ₹{today.reduce((sum,o)=>sum+(!o.paid?price(o.qty,o.rate):0),0).toFixed(2)}</div>

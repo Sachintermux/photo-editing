@@ -84,7 +84,7 @@ export const LayoutSidebar: React.FC = () => {
             className="flex items-center space-x-1 text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:underline"
           >
             <Sparkles className="w-3 h-3" />
-            <span>Fill Page Max ({grid.maxCapacity})</span>
+            <span>Fill Page ({Math.min(100,grid.maxCapacity)})</span>
           </button>
         </div>
 

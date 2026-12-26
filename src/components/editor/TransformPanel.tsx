@@ -60,10 +60,10 @@ export const TransformPanel: React.FC = () => {
         </div>
         <input
           type="range"
-          min={-45}
-          max={45}
-          value={rotation > 180 ? rotation - 360 : rotation}
-          onChange={(e) => setRotation((parseInt(e.target.value, 10) + 360) % 360)}
+          min={-44}
+          max={44}
+          value={rotation - Math.round(rotation / 90) * 90}
+          onChange={(e) => setRotation((Math.round(rotation / 90) * 90 + parseInt(e.target.value, 10) + 360) % 360)}
           className="w-full h-1.5 bg-gray-200 dark:bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-brand-600"
         />
       </div>

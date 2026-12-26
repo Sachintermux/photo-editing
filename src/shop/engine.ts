@@ -110,12 +110,18 @@ export function rectify(src:HTMLCanvasElement,points:Point[]){
  const x1=b[0]-c[0],x2=d[0]-c[0],x3=a[0]-b[0]+c[0]-d[0],y1=b[1]-c[1],y2=d[1]-c[1],y3=a[1]-b[1]+c[1]-d[1],det=x1*y2-x2*y1
  const g=(x3*y2-x2*y3)/det,k=(x1*y3-x3*y1)/det
  const dest=canvas(W,H),ctx=dest.getContext('2d')!,img=ctx.createImageData(W,H)
- const input=new Uint32Array(src.getContext('2d')!.getImageData(0,0,w,h).data.buffer),output=new Uint32Array(img.data.buffer)
+ const input=src.getContext('2d')!.getImageData(0,0,w,h).data,output=img.data
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
   const u=x/(W-1),v=y/(H-1),den=1+g*u+k*v
-  const xx=Math.round((a[0]*(1-u-v)+b[0]*(1+g)*u+d[0]*(1+k)*v)/den)
-  const yy=Math.round((a[1]*(1-u-v)+b[1]*(1+g)*u+d[1]*(1+k)*v)/den)
-  output[y*W+x]=input[yy*w+xx]
+  // Bilinear resampling keeps diagonal edges and small text smooth.
+  const xx=Math.max(0,Math.min(w-1,(a[0]*(1-u-v)+b[0]*(1+g)*u+d[0]*(1+k)*v)/den))
+  const yy=Math.max(0,Math.min(h-1,(a[1]*(1-u-v)+b[1]*(1+g)*u+d[1]*(1+k)*v)/den))
+  const left=Math.min(w-2,Math.floor(xx)),top=Math.min(h-2,Math.floor(yy))
+  const dx=xx-left,dy=yy-top
+  for(let channel=0;channel<4;channel++){
+    const i=4*(top*w+left)+channel,j=i+4*w
+    output[4*(y*W+x)+channel]=(1-dy)*(input[i]*(1-dx)+input[i+4]*dx)+dy*(input[j]*(1-dx)+input[j+4]*dx)
+  }
  }
  ctx.putImageData(img,0,0);return dest
 }

@@ -167,7 +167,7 @@ export const EditorWorkspace: React.FC = () => {
       <div
         ref={containerRef}
         onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
+        onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp}
         style={{ transform: `scale(${zoom})` }}
         className="editor-image relative aspect-auto shadow-2xl transition-transform duration-100 ease-out touch-none"
       >
